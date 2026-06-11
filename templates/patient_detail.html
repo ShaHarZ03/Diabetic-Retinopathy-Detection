@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <!-- FIX: Dynamic page title with patient name -->
+    <title>{{ patient.name }} — DR Screening</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css">
+    <style>
+        body { background-color: #f0f2f5; }
+        .brand-header { background: linear-gradient(135deg, #1a73e8 0%, #0d47a1 100%); }
+        .scan-thumb { max-height: 180px; cursor: pointer; transition: transform .15s; }
+        .scan-thumb:hover { transform: scale(1.03); }
+        .history-card { border-left: 4px solid #dee2e6; }
+    </style>
+</head>
+<body>
+
+    <!-- Shared Branding Header -->
+    <div class="brand-header text-white py-3 px-4 mb-4 shadow-sm">
+        <div class="container d-flex align-items-center gap-2">
+            <a href="/" class="text-white text-decoration-none me-2" title="Back to Hub">←</a>
+            <span style="font-size: 1.6rem;">👁️</span>
+            <div>
+                <h5 class="m-0 fw-bold">DR Screening Hub</h5>
+                <small class="opacity-75">Patient File: {{ patient.name }}</small>
+            </div>
+        </div>
+    </div>
+
+    <div class="container pb-5">
+
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show shadow-sm" role="alert">
+                    {{ message | safe }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <!-- Patient Header Card -->
+        <div class="card shadow-sm border-0 mb-4 bg-white">
+            <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-3">
+                <div>
+                    <h3 class="text-dark m-0">{{ patient.name }}</h3>
+                    <p class="text-muted m-0">IC: {{ patient.ic_number }} &nbsp;|&nbsp; {{ patient.gender }} &nbsp;|&nbsp; Age: {{ patient.age }}</p>
+                    <p class="text-primary m-0 small mt-1">
+                        <strong>Diabetes Duration:</strong> {{ patient.diabetes_duration or 'Not Recorded' }}
+                        &nbsp;|&nbsp;
+                        <strong>HbA1c:</strong>
+                        {% if patient.hba1c_level %}
+                            {{ patient.hba1c_level }}%
+                        {% else %}
+                            N/A
+                        {% endif %}
+                    </p>
+                    <p class="text-muted m-0 small">
+                        Registered: {{ patient.created_at.strftime('%d %b %Y') }}
+                        &nbsp;|&nbsp; Total Screenings: <strong>{{ patient.screenings|length }}</strong>
+                    </p>
+                </div>
+                <div class="text-end d-flex flex-column align-items-end gap-2">
+                    <span class="badge bg-primary px-3 py-2">Patient File ID: #{{ patient.id }}</span>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary"
+                            data-bs-toggle="modal" data-bs-target="#editPatientModal">
+                            ✏️ Edit Profile
+                        </button>
+                        <!-- FIX: Delete button visually separated from Edit -->
+                        <form action="/patient/{{ patient.id }}/delete" method="POST"
+                            onsubmit="return confirm('Permanently delete {{ patient.name }} and ALL their scans? This cannot be undone.');">
+                            <button type="submit" class="btn btn-sm btn-danger">🗑 Delete Patient</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==========================================
+             EDIT PATIENT MODAL (profile fields only — no screening fields)
+             FIX: Removed misplaced screening inputs; fixed layout of diabetes/HbA1c fields
+             ========================================== -->
+        <div class="modal fade" id="editPatientModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">✏️ Edit Patient Profile</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <form action="/patient/{{ patient.id }}/edit" method="POST">
+                        <div class="modal-body">
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">IC Number / ID</label>
+                                <input type="text" name="ic_number" class="form-control"
+                                    value="{{ patient.ic_number }}" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">Full Name</label>
+                                <input type="text" name="name" class="form-control"
+                                    value="{{ patient.name }}" required>
+                            </div>
+                            <div class="row g-2 mb-3">
+                                <div class="col-6">
+                                    <label class="form-label fw-semibold">Age</label>
+                                    <input type="number" name="age" class="form-control"
+                                        value="{{ patient.age }}" min="1" max="120" required>
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label fw-semibold">Gender</label>
+                                    <select name="gender" class="form-select" required>
+                                        <option value="Male" {% if patient.gender == 'Male' %}selected{% endif %}>Male</option>
+                                        <option value="Female" {% if patient.gender == 'Female' %}selected{% endif %}>Female</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">Diabetes Duration</label>
+                                <input type="text" name="diabetes_duration" class="form-control"
+                                    value="{{ patient.diabetes_duration or '' }}" placeholder="e.g. 5 Years, Type 2">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">Recent HbA1c Level (%)</label>
+                                <input type="number" step="0.1" min="3" max="20" name="hba1c_level"
+                                    class="form-control" value="{{ patient.hba1c_level or '' }}" placeholder="e.g. 7.5">
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                            <button type="submit" class="btn btn-primary">Save Changes</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4">
+
+            <!-- Left: Screening Form -->
+            <div class="col-md-4">
+                <div class="card shadow-sm border-0">
+                    <div class="card-body">
+                        <h5 class="card-title text-secondary mb-3">
+                            🔬 New Retinal Screening
+                        </h5>
+                        <hr class="mt-0">
+
+                        <!-- FIX: screening form now includes screened_by + doctor_notes
+                             (these were wrongly inside the Edit modal before) -->
+                        <form action="/patient/{{ patient.id }}/screen" method="POST"
+                            enctype="multipart/form-data" id="screeningForm">
+
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">Fundus Image</label>
+                                <input type="file" name="file" class="form-control" accept="image/*" required
+                                    id="fileInput">
+                                <div class="form-text">Accepted: JPG, PNG, BMP, TIFF &nbsp;|&nbsp; Max: 16 MB</div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">Screened By</label>
+                                <input type="text" name="screened_by" class="form-control"
+                                    placeholder="Dr. Name / Nurse ID" required>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">Clinical Remarks <span class="text-muted fw-normal">(optional)</span></label>
+                                <textarea name="doctor_notes" class="form-control" rows="2"
+                                    placeholder="Pre-existing findings, observations…"></textarea>
+                            </div>
+
+                            <!-- FIX: Loading state on submit — disables button and shows spinner -->
+                            <button type="submit" class="btn btn-success w-100" id="analyzeBtn">
+                                Analyze Image
+                            </button>
+                            <div id="loadingIndicator" class="text-center mt-3 d-none">
+                                <div class="spinner-border spinner-border-sm text-success me-1" role="status"></div>
+                                <small class="text-muted">Running AI analysis, please wait…</small>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: Screening History -->
+            <div class="col-md-8">
+                <div class="card shadow-sm border-0">
+                    <div class="card-body">
+                        <h5 class="card-title text-secondary mb-0">📋 Screening History</h5>
+                        <hr>
+
+                        {% for s in patient.screenings|sort(attribute='created_at', reverse=True) %}
+                        <div class="border rounded p-3 mb-3 bg-white shadow-sm history-card"
+                            style="border-left-color: {{ risk_config[s.diagnosis].color }} !important;">
+
+                            <!-- Screening header row -->
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <div>
+                                    <small class="text-muted">
+                                        🗓 {{ s.created_at.strftime('%d %b %Y, %H:%M') }}
+                                    </small>
+                                    <!-- FIX: Confidence % now displayed in the header -->
+                                    <span class="badge bg-light text-dark border ms-2">
+                                        Confidence: {{ s.confidence }}%
+                                    </span>
+                                </div>
+                                <form action="/screening/{{ s.id }}/delete" method="POST" class="d-inline"
+                                    onsubmit="return confirm('Permanently delete this scan record and its images?');">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2"
+                                        title="Delete this scan">✕</button>
+                                </form>
+                            </div>
+
+                            <!-- Diagnosis badge + advice -->
+                            <div class="mb-3">
+                                <span class="badge px-3 py-2 text-uppercase text-white mb-2 d-inline-block"
+                                    style="background-color: {{ risk_config[s.diagnosis].color }}; font-size: 0.95em;">
+                                    {{ s.diagnosis }} — {{ risk_config[s.diagnosis].badge }}
+                                </span>
+
+                                <div class="text-dark small bg-light p-2 rounded border-start border-4"
+                                    style="border-color: {{ risk_config[s.diagnosis].color }} !important;">
+                                    <p class="mb-1">
+                                        <strong>Recommendation:</strong> {{ risk_config[s.diagnosis].advice }}
+                                    </p>
+
+                                    {% if patient.hba1c_level %}
+                                        {% if patient.hba1c_level >= 8.0 %}
+                                            <p class="mb-1 text-danger">
+                                                <strong>⚠️ System Alert:</strong> HbA1c ({{ patient.hba1c_level }}%) is critically high.
+                                                Immediate glycemic control is required.
+                                            </p>
+                                        {% elif patient.hba1c_level >= 6.5 %}
+                                            <p class="mb-1" style="color: #d35400;">
+                                                <strong>⚠️ Clinical Note:</strong> HbA1c is elevated ({{ patient.hba1c_level }}%).
+                                                Monitor blood sugar closely.
+                                            </p>
+                                        {% endif %}
+                                    {% endif %}
+
+                                    {% if patient.diabetes_duration %}
+                                        {# FIX: Proper numeric parse for diabetes duration warning #}
+                                        {% set dur_digits = patient.diabetes_duration | regex_replace('[^0-9]', '') %}
+                                        {% if dur_digits and dur_digits | int >= 10 %}
+                                            <p class="mb-0 text-secondary">
+                                                <strong>ℹ️ Prolonged Exposure:</strong>
+                                                Patient has had diabetes for {{ dur_digits }}+ years.
+                                                Microvascular damage risk is statistically higher.
+                                            </p>
+                                        {% endif %}
+                                    {% endif %}
+                                </div>
+
+                                {% if s.doctor_notes %}
+                                <div class="mt-2 text-muted small bg-white p-2 border rounded">
+                                    <strong>Clinical Notes ({{ s.screened_by }}):</strong> {{ s.doctor_notes }}
+                                </div>
+                                {% else %}
+                                <div class="mt-2 text-muted small">
+                                    <em>Screened by: {{ s.screened_by or 'Unspecified' }}</em>
+                                </div>
+                                {% endif %}
+                            </div>
+
+                            <!-- AI Probability Breakdown -->
+                            {% if s.prob_normal is not none %}
+                            <div class="mt-2 p-3 bg-white rounded border shadow-sm">
+                                <h6 class="text-secondary mb-3"
+                                    style="font-size: 0.8em; letter-spacing: 0.5px; text-transform: uppercase;">
+                                    📊 AI Classification Breakdown
+                                </h6>
+                                {% set prob_rows = [
+                                    ('Normal',        s.prob_normal,        '#27ae60'),
+                                    ('Mild',          s.prob_mild,          '#f39c12'),
+                                    ('Moderate',      s.prob_moderate,      '#e67e22'),
+                                    ('Severe',        s.prob_severe,        '#e74c3c'),
+                                    ('Proliferative', s.prob_proliferative, '#8e44ad')
+                                ] %}
+                                {% for label, prob, color in prob_rows %}
+                                {# FIX: Clamp width to max 100% to avoid overflow on rounding edge cases #}
+                                {% set bar_width = [prob, 100] | min %}
+                                <div class="d-flex justify-content-between align-items-center mb-2"
+                                    style="font-size: 0.85rem;">
+                                    <span style="width: 105px;">{{ label }}</span>
+                                    <div class="progress flex-grow-1 mx-2" style="height: 8px;">
+                                        <div class="progress-bar" role="progressbar"
+                                            style="width: {{ bar_width }}%; background-color: {{ color }};"
+                                            aria-valuenow="{{ prob }}" aria-valuemin="0" aria-valuemax="100">
+                                        </div>
+                                    </div>
+                                    <span style="width: 55px; text-align: right;">{{ prob }}%</span>
+                                </div>
+                                {% endfor %}
+                            </div>
+                            {% endif %}
+
+                            <!-- Scan Images with lightbox click-to-expand -->
+                            <div class="row mt-3 text-center">
+                                <div class="col-6">
+                                    <small class="text-muted d-block mb-1">Source Retinal Scan</small>
+                                    <img src="{{ url_for('static', filename=s.original_img) }}"
+                                        class="img-fluid rounded border scan-thumb"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#imgModal"
+                                        data-src="{{ url_for('static', filename=s.original_img) }}"
+                                        data-caption="Original Scan — {{ s.diagnosis }}"
+                                        title="Click to enlarge">
+                                </div>
+                                <div class="col-6">
+                                    <small class="text-muted d-block mb-1">Grad-CAM Highlights</small>
+                                    <img src="{{ url_for('static', filename=s.heatmap_img) }}"
+                                        class="img-fluid rounded border scan-thumb"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#imgModal"
+                                        data-src="{{ url_for('static', filename=s.heatmap_img) }}"
+                                        data-caption="Grad-CAM — {{ s.diagnosis }}"
+                                        title="Click to enlarge">
+                                </div>
+                            </div>
+
+                        </div>
+                        {% else %}
+                        <div class="text-center py-5 text-muted">
+                            <div style="font-size: 2.5rem;">🔬</div>
+                            <p class="mt-2 mb-0">No diagnostic history yet for this patient.</p>
+                            <small>Run the first screening using the form on the left.</small>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Image Lightbox Modal (FIX: click-to-enlarge for scan thumbnails) -->
+    <div class="modal fade" id="imgModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content bg-dark border-0">
+                <div class="modal-header border-0 pb-0">
+                    <h6 class="modal-title text-white" id="imgModalCaption"></h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body text-center p-2">
+                    <img id="imgModalSrc" src="" class="img-fluid rounded" style="max-height: 80vh;">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Lightbox: populate modal with clicked image
+        const imgModal = document.getElementById('imgModal');
+        imgModal.addEventListener('show.bs.modal', function (event) {
+            const trigger = event.relatedTarget;
+            document.getElementById('imgModalSrc').src = trigger.dataset.src;
+            document.getElementById('imgModalCaption').textContent = trigger.dataset.caption || '';
+        });
+
+        // FIX: Loading spinner on Analyze — disables button to prevent double-submit
+        const screeningForm = document.getElementById('screeningForm');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const loadingIndicator = document.getElementById('loadingIndicator');
+
+        screeningForm.addEventListener('submit', function () {
+            analyzeBtn.disabled = true;
+            analyzeBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Analyzing…';
+            loadingIndicator.classList.remove('d-none');
+        });
+    </script>
+</body>
+</html>

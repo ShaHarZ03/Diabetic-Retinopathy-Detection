@@ -1,0 +1,27 @@
+# Model weights (too large for GitHub)
+*.h5
+*.hdf5
+
+# Database (contains patient data)
+instance/
+*.db
+
+# Patient images (sensitive)
+static/uploads/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Conda/virtual environment
+env/
+venv/
+*.egg-info/
+
+# VS Code settings
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db

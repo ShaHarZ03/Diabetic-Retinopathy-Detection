@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>DR Screening System — Patient Records</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css">
+    <style>
+        body { background-color: #f0f2f5; }
+        .brand-header { background: linear-gradient(135deg, #1a73e8 0%, #0d47a1 100%); }
+    </style>
+</head>
+<body>
+
+    <!-- Branding Header -->
+    <div class="brand-header text-white py-3 px-4 mb-4 shadow-sm">
+        <div class="container d-flex align-items-center gap-2">
+            <span style="font-size: 1.6rem;">👁️</span>
+            <div>
+                <h5 class="m-0 fw-bold">DR Screening Hub</h5>
+                <small class="opacity-75">Diabetic Retinopathy AI-Assisted Screening System</small>
+            </div>
+        </div>
+    </div>
+
+    <div class="container pb-5">
+
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show shadow-sm" role="alert">
+                    {{ message | safe }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <div class="row g-4">
+            <!-- Register Form -->
+            <div class="col-md-4">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-body">
+                        <h5 class="card-title text-secondary mb-3">
+                            <span class="me-1">➕</span> Register New Patient
+                        </h5>
+                        <hr class="mt-0">
+                        <form action="/patient/add" method="POST">
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">IC Number / ID</label>
+                                <input type="text" name="ic_number" class="form-control" placeholder="e.g. 020512-04-XXXX" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">Full Name</label>
+                                <input type="text" name="name" class="form-control" required>
+                            </div>
+                            <div class="row g-2 mb-3">
+                                <div class="col-6">
+                                    <label class="form-label fw-semibold">Age</label>
+                                    <input type="number" name="age" class="form-control" min="1" max="120" required>
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label fw-semibold">Gender</label>
+                                    <select name="gender" class="form-select" required>
+                                        <option value="Male">Male</option>
+                                        <option value="Female">Female</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">Diabetes Duration</label>
+                                <input type="text" name="diabetes_duration" class="form-control" placeholder="e.g. 5 Years, Type 2">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">Recent HbA1c Level (%)</label>
+                                <input type="number" step="0.1" min="3" max="20" name="hba1c_level" class="form-control" placeholder="e.g. 7.5">
+                            </div>
+                            <button type="submit" class="btn btn-primary w-100">
+                                Add Patient &amp; Open File →
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Patient Table -->
+            <div class="col-md-8">
+                <div class="card shadow-sm border-0">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h5 class="card-title text-secondary m-0">
+                                <span class="me-1">🗂️</span> Registered Patient Records
+                            </h5>
+                            <form action="/" method="GET" class="d-flex gap-1">
+                                <input type="text" name="search" class="form-control form-control-sm"
+                                    placeholder="Search name or IC…" value="{{ search_query }}" style="min-width: 180px;">
+                                <button type="submit" class="btn btn-sm btn-outline-primary">Search</button>
+                                {% if search_query %}
+                                    <a href="/" class="btn btn-sm btn-outline-secondary">Clear</a>
+                                {% endif %}
+                            </form>
+                        </div>
+                        <hr class="mt-0">
+
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>IC Number</th>
+                                    <th>Name</th>
+                                    <th>Age / Gender</th>
+                                    <th>Screenings</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for p in patients.items %}
+                                <tr>
+                                    <td><strong>{{ p.ic_number }}</strong></td>
+                                    <td>{{ p.name }}</td>
+                                    <td>{{ p.age }} / {{ p.gender }}</td>
+                                    <td>
+                                        {% set scan_count = p.screenings|length %}
+                                        {% if scan_count == 0 %}
+                                            <span class="badge bg-warning text-dark">Needs Screening</span>
+                                        {% else %}
+                                            <span class="badge bg-secondary">{{ scan_count }} Scan{{ 's' if scan_count != 1 }}</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <a href="/patient/{{ p.id }}" class="btn btn-sm btn-outline-primary">Open File</a>
+                                    </td>
+                                </tr>
+                                {% else %}
+                                <tr>
+                                    <td colspan="5" class="text-center text-muted py-4">
+                                        {% if search_query %}
+                                            No patients found matching "<strong>{{ search_query }}</strong>".
+                                        {% else %}
+                                            No patient records yet. Register the first patient to begin.
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+
+                        {% if patients.pages > 1 %}
+                        <nav aria-label="Patient pagination" class="mt-3">
+                            <ul class="pagination justify-content-center mb-0">
+                                <li class="page-item {% if not patients.has_prev %}disabled{% endif %}">
+                                    <a class="page-link" href="{{ url_for('index', page=patients.prev_num, search=search_query) }}">← Previous</a>
+                                </li>
+                                {% for page_num in patients.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+                                    {% if page_num %}
+                                        <li class="page-item {% if patients.page == page_num %}active{% endif %}">
+                                            <a class="page-link" href="{{ url_for('index', page=page_num, search=search_query) }}">{{ page_num }}</a>
+                                        </li>
+                                    {% else %}
+                                        <li class="page-item disabled"><span class="page-link">…</span></li>
+                                    {% endif %}
+                                {% endfor %}
+                                <li class="page-item {% if not patients.has_next %}disabled{% endif %}">
+                                    <a class="page-link" href="{{ url_for('index', page=patients.next_num, search=search_query) }}">Next →</a>
+                                </li>
+                            </ul>
+                        </nav>
+                        {% endif %}
+
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- FIX: Bootstrap JS added (was missing entirely) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

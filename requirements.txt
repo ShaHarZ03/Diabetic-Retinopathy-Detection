@@ -1,0 +1,3 @@
+cd C:\Users\Shadiq\.vscode\FYP_Web
+conda activate fyp_dr
+pip freeze > requirements.txt
